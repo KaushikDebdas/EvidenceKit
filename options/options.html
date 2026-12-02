@@ -168,12 +168,11 @@
 
       <section class="card">
         <h2>Console &amp; network logs</h2>
-        <p class="hint">Captured quietly inside the page from the moment it loads — no “debugging” bar. Tabs opened before the extension was installed need one reload.</p>
+        <p class="hint">Logs are recorded only while <b>Console</b> or <b>Network</b> is ticked (here or in the popup). Then a small script records them quietly inside each web page — no “debugging” bar. With both unticked, EvidenceKit runs no script in any website.</p>
         <div class="grid">
-          <label class="sw"><input type="checkbox" data-k="autoLogs"><i></i><b>Capture logs automatically</b></label>
-          <label class="sw"><input type="checkbox" data-k="keepLogs"><i></i><b>Keep logs across page loads</b></label>
           <label class="sw"><input type="checkbox" data-k="consoleInImg"><i></i><b>Console panel in screenshot</b></label>
           <label class="sw"><input type="checkbox" data-k="networkInImg"><i></i><b>Network panel in screenshot</b></label>
+          <label class="sw"><input type="checkbox" data-k="keepLogs"><i></i><b>Keep logs across page loads</b></label>
           <label class="sw"><input type="checkbox" data-k="logErrorsOnly"><i></i><b>Errors / failed only</b></label>
           <label class="f">Max lines per panel
             <input type="number" min="3" max="80" data-k="logLines"></label>

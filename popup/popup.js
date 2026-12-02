@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, dtChips, dtFromChips } from '../lib/compose.js';
+import { DEFAULT_SETTINGS, dtChips, dtFromChips, logsWanted } from '../lib/compose.js';
 import { dbAll } from '../lib/db.js';
 import { docOf } from '../lib/docs.js';
 
@@ -52,7 +52,14 @@ function segment(id, attr, value, onPick) {
 function bindSettings() {
   for (const k of ['url', 'consoleInImg', 'networkInImg', 'logErrorsOnly']) {
     $(k).checked = !!settings[k];
-    $(k).addEventListener('change', () => { settings[k] = $(k).checked; save(); });
+    $(k).addEventListener('change', async () => {
+      const was = logsWanted(settings);
+      settings[k] = $(k).checked;
+      await save();
+      // Console / Network is the switch for recording logs: start in this tab right away
+      if (!was && logsWanted(settings) && tabId != null) await send({ type: 'logsNow', tabId }).catch(() => {});
+      refresh();
+    });
   }
   const dt = dtChips(settings);
   $('dDate').checked = dt.date;
@@ -70,13 +77,16 @@ function renderStatus(st) {
   const text = $('logText');
   text.textContent = '';
   const reload = $('logReload');
-  if (!settings.autoLogs) {
-    text.textContent = 'Log capture is off (Settings → Logs)';
+  if (!logsWanted(settings)) {
+    text.textContent = 'Logs off — tick Console or Network to record them';
+    text.title = 'While Console and Network are not ticked, EvidenceKit runs no script in any website.';
     reload.style.display = 'none';
   } else if (!st.hooked) {
-    text.textContent = 'Reload this tab to start capturing logs';
+    text.textContent = 'Reload this tab to record its logs';
+    text.title = '';
     reload.style.display = '';
   } else {
+    text.title = 'Reload the tab to record the page from its start';
     reload.style.display = 'none';
     const add = (t, cls) => { const s = document.createElement('span'); s.textContent = t; if (cls) s.className = cls; text.append(s); };
     add(`Console ${st.console}`);

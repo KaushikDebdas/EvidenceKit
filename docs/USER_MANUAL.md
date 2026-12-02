@@ -49,7 +49,7 @@ EvidenceKit works in **Chrome, Microsoft Edge and Brave**.
 > Always press **Reload** after replacing the files. If the files change while the browser is closed, Chrome keeps running the old background code until you reload the extension. Your data (screenshots, manuals, test evidence, settings) is kept; data from older versions is moved over automatically the first time.
 
 > [!NOTE]
-> Tabs that were already open before you installed or reloaded EvidenceKit need **one reload** before their console and network logs are recorded. The popup tells you when that is the case.
+> Console and network logs are recorded only while **Console** or **Network** is ticked in the popup. With both unticked, EvidenceKit runs no script in any website. A tab that was already open when you ticked them is recorded from that moment; reload it to record the page from its start.
 
 ---
 
@@ -154,11 +154,11 @@ arrow, box, oval, line, pen, text (plain, white box, colour label or outline), *
 
 <img src="media/ui-logs.png" width="640" alt="Screenshot with console and network panels">
 
-EvidenceKit records each tab's console messages (log, info, warn, error, uncaught errors, rejected promises) and network requests (fetch, XHR, scripts, styles, images …) in the background.
+While **Console** or **Network** is ticked in the popup, EvidenceKit records each tab's console messages (log, info, warn, error, uncaught errors, rejected promises) and network requests (fetch, XHR, scripts, styles, images …) in the background. Untick both and nothing is recorded: no EvidenceKit script runs in any website (big web apps such as Jira are not slowed down).
 
 - Tick **Console** and / or **Network** in the popup before capturing to add the panels under the picture; **Errors** keeps only errors, warnings and failed requests.
 - In the editor, the **Logs** panel lists everything. Search it, and export it as **text**, **JSON** or **HAR** (opens in Chrome DevTools, Fiddler, Charles …).
-- **Settings → Logs**: switch recording off completely (then no script runs in web pages), keep logs across page loads, and set the number of lines in the picture.
+- **Settings → Logs**: the same Console / Network switches, keep logs across page loads, and the number of lines in the picture. More than 150 console lines in one second are not all kept; one line says how many were skipped.
 
 ---
 
@@ -344,7 +344,7 @@ Popup → ⚙, or right-click the icon → *Options*.
   - **Downloads folder** (`Downloads/QA-Evidence/` by default), or
   - **A folder I choose** on your computer. If Chrome asks for permission again after a restart, files go to Downloads until you press *Allow access again*. Brave does not allow picking folders.
 - **Capture**: freeze the page for area selection, delay, dual-select layout.
-- **Logs**: automatic recording on/off, keep logs across page loads, errors only, number of lines.
+- **Logs**: Console / Network panel (they also switch recording on and off), keep logs across page loads, errors only, number of lines.
 - **Editor**: default colour, line width, text and badge size; light / dark theme.
 - **Step guide**: marker colour, record typing, write typed values, first step = "open the page".
 - **Screen recorder**: format, quality, frame rate, countdown, sound, click ripples, automatic saving, repro steps, step pictures, typed values.
@@ -373,7 +373,7 @@ Without a default key (Chrome allows only four): element, dual select, scroll bo
 - **Documents** (User Manual, Test Evidence) and **settings** are stored inside the browser. Use [Backup](#13-backup-and-restore) to keep a copy.
 - **Screenshots for *Last capture*** are kept for 24 hours and cleaned up automatically. *Settings → Shortcuts & data → Delete temporary screenshots now* removes them at once.
 - **Saved files** go to `Downloads/QA-Evidence/` or the folder you chose.
-- **Logs**: a small script in each web page records console messages and network requests for that tab only. They are kept for the current browser session and removed when the tab is closed or the browser restarts. Turn it off in *Settings → Logs* and the script no longer runs in any page.
+- **Logs**: only while Console or Network is ticked, a small script in each web page records console messages and network requests for that tab only. They are kept for the current browser session and removed when the tab is closed or the browser restarts. Untick both and the script runs in no page.
 - **Typed values** are only written into step titles if you allow it; **passwords never are**.
 
 ---
@@ -384,6 +384,12 @@ Without a default key (Chrome allows only four): element, dual select, scroll bo
 <summary><b>"Reload this tab to start capturing logs"</b></summary>
 
 The tab was open before EvidenceKit was installed or reloaded. Press **Reload tab** in the popup (or <kbd>F5</kbd>).
+</details>
+
+<details>
+<summary><b>A website (e.g. Jira) gets slow, uses a lot of memory or crashes</b></summary>
+
+Untick **Console** and **Network** in the popup and reload the tab: then EvidenceKit runs nothing in web pages. Tick them only for the screenshots that need logs.
 </details>
 
 <details>

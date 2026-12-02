@@ -1,5 +1,5 @@
 import { dbPut, dbGet, dbAll, dbDel, uid } from './lib/db.js';
-import { compose, composeOpts, combine, DEFAULT_SETTINGS, fileName, fmtTime } from './lib/compose.js';
+import { compose, composeOpts, combine, DEFAULT_SETTINGS, fileName, fmtTime, logsWanted } from './lib/compose.js';
 import * as hooklog from './lib/hooklog.js';
 import { markOf, bakeMarker } from './lib/stepimg.js';
 import { nextSlot, appendTo, setActiveDoc, DOC_NAMES } from './lib/docs.js';
@@ -26,8 +26,9 @@ chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== 'local' || !ch.settings) return;
   settingsCache = null;
   const was = ch.settings.oldValue || {}, now = ch.settings.newValue || {};
-  if ((was.autoLogs !== false) !== (now.autoLogs !== false)) syncHooks();
+  if (logsWanted(was) !== logsWanted(now)) syncHooks();
 });
+const isWeb = (url) => /^https?:/i.test(url || '');
 
 async function dataUrlToBlob(u) { return (await fetch(u)).blob(); }
 function blobToDataUrl(blob) {
@@ -106,8 +107,9 @@ async function pageInfo(tabId) {
 
 // ---------- logs ----------
 // console + network come from the page hooks (content/hook-main.js -> lib/hooklog.js)
-// The hooks are registered only while "Capture console & network logs" is on in Settings. When it is off,
-// no script runs in web pages at all (so DevTools shows every console message at its own line again).
+// The hooks are registered only while Console or Network is ticked (popup / Settings). Otherwise no script runs
+// in web pages at all (so a heavy web app such as Jira is not slowed down, and DevTools shows console lines
+// at their own place).
 const HOOK_SCRIPTS = [
   { id: 'evk-hook-main', js: ['content/hook-main.js'], world: 'MAIN' },
   { id: 'evk-hook-relay', js: ['content/hook-relay.js'], world: 'ISOLATED' },
@@ -121,7 +123,7 @@ function syncHooks() {
     const s = await getSettings();
     const ids = HOOK_SCRIPTS.map((x) => x.id);
     const have = await chrome.scripting.getRegisteredContentScripts({ ids });
-    if (s.autoLogs !== false) {
+    if (logsWanted(s)) {
       if (have.length === ids.length) return;
       if (have.length) await chrome.scripting.unregisterContentScripts({ ids: have.map((x) => x.id) });
       await chrome.scripting.registerContentScripts(HOOK_SCRIPTS);
@@ -136,7 +138,7 @@ async function getLogs(tabId) {
   // the pages send their entries once a second: collect whatever is still waiting before taking the snapshot
   try {
     const s = await getSettings();
-    if (s.autoLogs !== false) {
+    if (logsWanted(s)) {
       const res = await chrome.scripting.executeScript({
         target: { tabId, allFrames: true },
         func: () => (typeof window.__evkTake === 'function' ? window.__evkTake() : []),
@@ -146,6 +148,18 @@ async function getLogs(tabId) {
     }
   } catch (e) {}
   return hooklog.snapshot(tabId);
+}
+// Console / Network was just ticked: the scripts are registered for pages loaded from now on; this tab gets
+// them at once, so it is recorded from this moment (its earlier network requests come along too)
+async function hookTabNow(tabId) {
+  const t = await chrome.tabs.get(tabId).catch(() => null);
+  if (!t || !isWeb(t.url) || !logsWanted(await getSettings())) return false;
+  await syncHooks();
+  try {
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['content/hook-main.js'], world: 'MAIN' });
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['content/hook-relay.js'] });
+    return true;
+  } catch (e) { return false; }
 }
 async function logStatus(tabId) {
   const h = await hooklog.status(tabId);
@@ -1411,18 +1425,20 @@ async function handle(msg, sender) {
       return { ok: true };
 
     // page hooks
+    // a page loaded while Console / Network was ticked keeps its script until it is reloaded: ignore it once unticked
     case 'hookPage': {
       if (!sender.tab) return { ok: true };
       const s = await getSettings();
-      if (s.autoLogs) await hooklog.onPage(sender.tab.id, msg.url, s.keepLogs);
+      if (logsWanted(s)) await hooklog.onPage(sender.tab.id, msg.url, s.keepLogs);
       return { ok: true };
     }
     case 'hookLog': {
       if (!sender.tab) return { ok: true };
-      const s = await getSettings();
-      if (s.autoLogs) await hooklog.onBatch(sender.tab.id, msg.batch);
+      if (logsWanted(await getSettings())) await hooklog.onBatch(sender.tab.id, msg.batch);
       return { ok: true };
     }
+    case 'logsNow':
+      return { ok: true, hooked: await hookTabNow(msg.tabId) };
     case 'logStatus':
       return { ok: true, status: await logStatus(msg.tabId) };
     case 'clearLogs':
